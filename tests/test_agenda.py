@@ -5,7 +5,11 @@ from tools import execute_check_availability
 async def test_execute_check_availability():
     # Mock database and parameters
     class MockDB:
+        def __init__(self):
+            self.current_table = None
+
         def table(self, name):
+            self.current_table = name
             return self
 
         def select(self, *args):
@@ -18,7 +22,11 @@ async def test_execute_check_availability():
             return self
 
         def execute(self):
-            return MockResponse()
+            if self.current_table == "tenants":
+                return MockResponseTenants()
+            elif self.current_table == "appointments":
+                return MockResponseAppointments()
+            return MockResponseDefault()
 
         def gte(self, *args):
             return self
@@ -29,7 +37,7 @@ async def test_execute_check_availability():
         def in_(self, *args):
             return self
 
-    class MockResponse:
+    class MockResponseTenants:
         data = {
             "business_info": {
                 "slot_duration_min": 30,
@@ -39,7 +47,11 @@ async def test_execute_check_availability():
             }
         }
 
-    tenant_id = "test_tenant"
+    class MockResponseAppointments:
+        data = []  # Lista vazia para simular nenhum agendamento
+
+    class MockResponseDefault:
+        data = None
     params = {"date": "2023-10-09"}  # A Monday
     db = MockDB()
 
