@@ -128,6 +128,38 @@ async def test_conflict_schedule():
 
 @pytest.mark.asyncio
 async def test_invalid_date_format():
+    class MockDB:
+        def __init__(self):
+            self.current_table = None
+
+        def table(self, name):
+            self.current_table = name
+            return self
+
+        def select(self, *args):
+            return self
+
+        def eq(self, *args):
+            return self
+
+        def maybe_single(self):
+            return self
+
+        def execute(self):
+            return MockResponseDefault()
+
+        def gte(self, *args):
+            return self
+
+        def lt(self, *args):
+            return self
+
+        def in_(self, *args):
+            return self
+
+    class MockResponseDefault:
+        data = None
+
     tenant_id = "test_tenant"
     params = {"date": "2026-02-31"}  # Invalid date
     db = MockDB()
@@ -137,6 +169,38 @@ async def test_invalid_date_format():
 
 @pytest.mark.asyncio
 async def test_past_date():
+    class MockDB:
+        def __init__(self):
+            self.current_table = None
+
+        def table(self, name):
+            self.current_table = name
+            return self
+
+        def select(self, *args):
+            return self
+
+        def eq(self, *args):
+            return self
+
+        def maybe_single(self):
+            return self
+
+        def execute(self):
+            return MockResponseDefault()
+
+        def gte(self, *args):
+            return self
+
+        def lt(self, *args):
+            return self
+
+        def in_(self, *args):
+            return self
+
+    class MockResponseDefault:
+        data = None
+
     tenant_id = "test_tenant"
     params = {"date": "2020-01-01"}  # Past date
     db = MockDB()
