@@ -20,6 +20,15 @@ async def test_execute_check_availability():
         def execute(self):
             return MockResponse()
 
+        def gte(self, *args):
+            return self
+
+        def lt(self, *args):
+            return self
+
+        def in_(self, *args):
+            return self
+
     class MockResponse:
         data = {
             "business_info": {
