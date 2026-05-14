@@ -37,6 +37,15 @@ async def test_execute_check_availability():
         def in_(self, *args):
             return self
 
+        def gte(self, *args):
+            return self
+
+        def lt(self, *args):
+            return self
+
+        def in_(self, *args):
+            return self
+
     class MockResponseTenants:
         data = {
             "business_info": {

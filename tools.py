@@ -361,6 +361,10 @@ async def execute_check_availability(tenant_id: str, params: dict, db) -> dict:
     except ValueError:
         return {"error": "Data inválida. Use o formato YYYY-MM-DD."}
 
+    # Verificação de data no passado
+    if target_date < date.today():
+        return {"error": "Data no passado não é permitida."}
+
     tenant_resp = (
         db.table("tenants").select("business_info").eq("id", tenant_id).maybe_single().execute()
     )
@@ -370,7 +374,9 @@ async def execute_check_availability(tenant_id: str, params: dict, db) -> dict:
     business_info: dict = tenant_resp.data.get("business_info", {})
     slot_duration: int = int(business_info.get("slot_duration_min", 30))
 
-    day_names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+    # Verificação de slot_duration
+    if slot_duration <= 0:
+        return {"error": "Duração do slot inválida. Deve ser maior que 0."}
     day_key = day_names[target_date.weekday()]
     hours: dict = business_info.get("hours", {})
     day_hours = hours.get(day_key) or hours.get(str(target_date.weekday()))
