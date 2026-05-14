@@ -52,6 +52,7 @@ async def test_execute_check_availability():
 
     class MockResponseDefault:
         data = None
+    tenant_id = "test_tenant"  # Definindo tenant_id
     params = {"date": "2023-10-09"}  # A Monday
     db = MockDB()
 
