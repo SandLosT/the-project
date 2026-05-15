@@ -226,7 +226,7 @@ async def execute_get_catalog(tenant_id: str, db) -> dict:
             db.table("catalog")
             .select("*")
             .eq("tenant_id", tenant_id)
-            .eq("is_active", "true")   # lowercase string — PostgREST boolean filter
+            .eq("is_active", True)   # boolean filter
             .execute()
         )
     except Exception as exc:
