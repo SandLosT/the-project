@@ -36,7 +36,7 @@ class MockDB:
 
     def execute(self):
         class Response:
-            data = self.data
+            data = self.data[self.current_table]
         return Response()
 
 @pytest.mark.asyncio
