@@ -289,6 +289,9 @@ async def execute_calculate_order(
     )
     catalog_map: dict[str, Any] = {row["id"]: row for row in (resp.data or [])}
 
+    if not resp.data:
+        return {"error": "Nenhum produto encontrado no catálogo para os itens solicitados."}
+
     items_resolved = []
     subtotal_cents = 0
 

@@ -23,15 +23,15 @@ class MockDB:
         return self
 
     def eq(self, column, value):
-        self.data = [row for row in self.data[self.current_table] if row[column] == value]
+        self.data[self.current_table] = [row for row in self.data[self.current_table] if row[column] == value]
         return self
 
     def in_(self, column, values):
-        self.data = [row for row in self.data[self.current_table] if row[column] in values]
+        self.data[self.current_table] = [row for row in self.data[self.current_table] if row[column] in values]
         return self
 
     def maybe_single(self):
-        self.data = self.data[:1]
+        self.data[self.current_table] = self.data[self.current_table][:1]
         return self
 
     def execute(self):
