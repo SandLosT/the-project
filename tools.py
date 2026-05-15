@@ -275,7 +275,7 @@ async def execute_calculate_order(
     tenant_resp = (
         db.table("tenants").select("business_info").eq("id", tenant_id).maybe_single().execute()
     )
-    tenant_data = tenant_resp.data[0] if (tenant_resp and tenant_resp.data) else {}
+    tenant_data = tenant_resp.data if (tenant_resp and tenant_resp.data) else {}
 
     items_input: list[dict] = params["items"]
     customer_name: str = params["customer_name"]

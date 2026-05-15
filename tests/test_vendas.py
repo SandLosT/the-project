@@ -9,15 +9,17 @@ class MockDB:
                 {"id": "prod1", "name": "Produto 1", "price_cents": 1500, "stock_status": "in", "is_active": True, "tenant_id": "tenant1"},
                 {"id": "prod2", "name": "Produto 2", "price_cents": 500, "stock_status": "in", "is_active": True, "tenant_id": "tenant1"},
             ],
-               "tenants": [
-                   {"id": "tenant1", "business_info": {"shipping_rules": [{"zip_prefix": "123", "cost_cents": 500, "free_above_cents": 2000}]}}
-               ]
+            "tenants": [
+                {"id": "tenant1", "business_info": {"shipping_rules": [{"zip_prefix": "123", "cost_cents": 500, "free_above_cents": 2000}]}}
+            ],
             "orders": []
         }
 
     def table(self, name):
         self.current_table = name
-        return self
+        class Response:
+            data = [{"id": "order123"}]
+        return Response()
 
     def select(self, *args):
         return self
