@@ -272,7 +272,10 @@ def _apply_shipping_rules(zip_code: str, subtotal_cents: int, business_info: dic
 async def execute_calculate_order(
     tenant_id: str, params: dict, db, feature_flags: dict, conversation_id: str | None = None
 ) -> dict:
-    tenant_data = tenant_resp.data[0] if tenant_resp.data else {}
+    tenant_resp = (
+        db.table("tenants").select("business_info").eq("id", tenant_id).maybe_single().execute()
+    )
+    tenant_data = tenant_resp.data[0] if (tenant_resp and tenant_resp.data) else {}
 
     items_input: list[dict] = params["items"]
     customer_name: str = params["customer_name"]
