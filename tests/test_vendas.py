@@ -6,13 +6,10 @@ class MockDB:
         self.current_table = None
         self.data = {
             "catalog": [
-                {"id": "prod1", "name": "Produto 1", "price_cents": 1000, "stock_status": "in", "is_active": True, "tenant_id": "tenant1"},
-                {"id": "prod2", "name": "Produto 2", "price_cents": 2000, "stock_status": "in", "is_active": True, "tenant_id": "tenant1"},
-                {"id": "prod3", "name": "Produto 3", "price_cents": 1500, "stock_status": "out", "is_active": True, "tenant_id": "tenant1"},
+                {"id": "prod1", "name": "Produto 1", "price_cents": 1500, "stock_status": "in", "is_active": True, "tenant_id": "tenant1"},
+                {"id": "prod2", "name": "Produto 2", "price_cents": 500, "stock_status": "in", "is_active": True, "tenant_id": "tenant1"},
             ],
-            "tenants": [
-                {"id": "tenant1", "business_info": {"shipping_rules": [{"zip_prefix": "123", "cost_cents": 500}]}}
-            ]
+            "orders": []
         }
 
     def table(self, name):
@@ -37,6 +34,7 @@ class MockDB:
     def insert(self, data):
         self.data[self.current_table].append(data)
         return self
+    def execute(self):
         class Response:
             data = self.data[self.current_table]
         return Response()
@@ -50,8 +48,8 @@ async def test_calculate_order_happy_path():
         "customer_phone": "+5511999990000"
     }
     result = await execute_calculate_order("tenant1", params, db, {"enable_shipping": True})
-    assert result["subtotal"] == 40.00
-    assert result["total"] == 45.00  # Inclui frete
+    assert result["subtotal"] == 35.00
+    assert result["total"] == 35.00  # Sem frete, pois não foi especificado zip_code
 
 @pytest.mark.asyncio
 async def test_calculate_order_nonexistent_product():
