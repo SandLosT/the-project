@@ -34,7 +34,9 @@ class MockDB:
         self.data[self.current_table] = self.data[self.current_table][:1]
         return self
 
-    def execute(self):
+    def insert(self, data):
+        self.data[self.current_table].append(data)
+        return self
         class Response:
             data = self.data[self.current_table]
         return Response()

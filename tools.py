@@ -272,6 +272,8 @@ def _apply_shipping_rules(zip_code: str, subtotal_cents: int, business_info: dic
 async def execute_calculate_order(
     tenant_id: str, params: dict, db, feature_flags: dict, conversation_id: str | None = None
 ) -> dict:
+    tenant_data = tenant_resp.data[0] if tenant_resp.data else {}
+
     items_input: list[dict] = params["items"]
     customer_name: str = params["customer_name"]
     customer_phone: str = params["customer_phone"]
@@ -297,7 +299,10 @@ async def execute_calculate_order(
 
     for item_input in items_input:
         item_id = item_input["item_id"]
-        qty = int(item_input["quantity"])
+        try:
+            qty = int(item_input["quantity"])
+        except ValueError:
+            return {"error": f"Quantidade inválida para o item '{item_id}'. Deve ser um número inteiro."}
 
         if item_id not in catalog_map:
             return {"error": f"Item '{item_id}' não encontrado no catálogo deste negócio."}
