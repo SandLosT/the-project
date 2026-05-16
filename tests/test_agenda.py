@@ -5,9 +5,9 @@ from tools import execute_check_availability
 async def test_execute_check_availability():
     # Mock database and parameters
     class MockDB:
-    def __init__(self, data=None):
-        self.data = data or {}
-        self.current_table = None
+        def __init__(self, data=None):
+            self.data = data or {}
+            self.current_table = None
     def table(self, name):
         self.current_table = name
         return self
@@ -75,37 +75,37 @@ from tools import execute_check_availability
 @pytest.mark.asyncio
 async def test_conflict_schedule():
     class MockDB:
-        def __init__(self):
-            self.current_table = None
+            def __init__(self):
+                self.current_table = None
 
-        def table(self, name):
-            self.current_table = name
-            return self
+            def table(self, name):
+                self.current_table = name
+                return self
 
-        def select(self, *args):
-            return self
+            def select(self, *args):
+                return self
 
-        def eq(self, *args):
-            return self
+            def eq(self, *args):
+                return self
 
-        def maybe_single(self):
-            return self
+            def maybe_single(self):
+                return self
 
-        def gte(self, *args):
-            return self
+            def gte(self, *args):
+                return self
 
-        def lt(self, *args):
-            return self
+            def lt(self, *args):
+                return self
 
-        def in_(self, *args):
-            return self
+            def in_(self, *args):
+                return self
 
-        def execute(self):
-            if self.current_table == "tenants":
-                return MockResponseTenants()
-            elif self.current_table == "appointments":
-                return MockResponseAppointmentsConflict()
-            return MockResponseDefault()
+            def execute(self):
+                if self.current_table == "tenants":
+                    return MockResponseTenants()
+                elif self.current_table == "appointments":
+                    return MockResponseAppointmentsConflict()
+                return MockResponseDefault()
 
     class MockResponseTenants:
         data = {
@@ -139,33 +139,33 @@ async def test_conflict_schedule():
 @pytest.mark.asyncio
 async def test_invalid_date_format():
     class MockDB:
-        def __init__(self):
-            self.current_table = None
+            def __init__(self):
+                self.current_table = None
 
-        def table(self, name):
-            self.current_table = name
-            return self
+            def table(self, name):
+                self.current_table = name
+                return self
 
-        def select(self, *args):
-            return self
+            def select(self, *args):
+                return self
 
-        def eq(self, *args):
-            return self
+            def eq(self, *args):
+                return self
 
-        def maybe_single(self):
-            return self
+            def maybe_single(self):
+                return self
 
-        def execute(self):
-            return MockResponseDefault()
+            def execute(self):
+                return MockResponseDefault()
 
-        def gte(self, *args):
-            return self
+            def gte(self, *args):
+                return self
 
-        def lt(self, *args):
-            return self
+            def lt(self, *args):
+                return self
 
-        def in_(self, *args):
-            return self
+            def in_(self, *args):
+                return self
 
     class MockResponseDefault:
         data = None
@@ -309,24 +309,24 @@ async def test_edge_cases():
 @pytest.mark.asyncio
 async def test_nonexistent_tenant():
     class MockDB:
-        def __init__(self):
-            self.current_table = None
+            def __init__(self):
+                self.current_table = None
 
-        def table(self, name):
-            self.current_table = name
-            return self
+            def table(self, name):
+                self.current_table = name
+                return self
 
-        def select(self, *args):
-            return self
+            def select(self, *args):
+                return self
 
-        def eq(self, *args):
-            return self
+            def eq(self, *args):
+                return self
 
-        def maybe_single(self):
-            return self
+            def maybe_single(self):
+                return self
 
-        def execute(self):
-            return MockResponseNonexistentTenant()
+            def execute(self):
+                return MockResponseNonexistentTenant()
 
     class MockResponseNonexistentTenant:
         data = None  # Simulate nonexistent tenant
