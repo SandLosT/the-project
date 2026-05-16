@@ -5,28 +5,29 @@ from tools import execute_check_availability
 async def test_execute_check_availability():
     # Mock database and parameters
     class MockDB:
-        def __init__(self):
-            self.current_table = None
-
-        def table(self, name):
-            self.current_table = name
-            return self
-
-        def select(self, *args):
-            return self
-
-        def eq(self, *args):
-            return self
-
-        def maybe_single(self):
-            return self
-
-        def execute(self):
-            if self.current_table == "tenants":
-                return MockResponseTenants()
-            elif self.current_table == "appointments":
-                return MockResponseAppointments()
-            return MockResponseDefault()
+    def __init__(self, data=None):
+        self.data = data or {}
+        self.current_table = None
+    def table(self, name):
+        self.current_table = name
+        return self
+    def select(self, *args): return self
+    def eq(self, *args): return self
+    def in_(self, column, values):
+        if self.current_table in self.data:
+            self.data[self.current_table] = [r for r in self.data[self.current_table] if r.get(column) in values]
+        return self
+    def maybe_single(self): return self
+    def insert(self, payload): 
+        self.inserted_data = payload
+        return self
+    def execute(self):
+        # Se for insert, retorna o que foi inserido. Se for select, retorna a tabela.
+        res = self.data.get(self.current_table, [])
+        if hasattr(self, 'inserted_data') and self.current_table == 'orders':
+            res = self.inserted_data
+        class resp: data = res
+        return resp
 
         def gte(self, *args):
             return self
