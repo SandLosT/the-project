@@ -175,7 +175,7 @@ async def test_invalid_date_format():
     db = MockDB()
 
     result = await execute_check_availability(tenant_id, params, db)
-    assert "error" in result
+    assert result == {"error": "Data no passado não é permitida."}
 
 @pytest.mark.asyncio
 async def test_past_date():
