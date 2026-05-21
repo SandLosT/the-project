@@ -304,7 +304,7 @@ async def execute_calculate_order(
         item_id = item_input["item_id"]
         try:
             qty = int(item_input["quantity"])
-        except ValueError:
+        except (ValueError, TypeError):
             return {"error": f"Quantidade inválida para o item '{item_id}'. Deve ser um número inteiro."}
 
         if item_id not in catalog_map:
@@ -330,12 +330,13 @@ async def execute_calculate_order(
 
     shipping_cents = 0
     if zip_code and feature_flags.get("enable_shipping"):
-        tenant_resp = (
+        # Use a distinct name to avoid shadowing the tenant_resp from the top of this function
+        shipping_tenant_resp = (
             db.table("tenants").select("business_info").eq("id", tenant_id).maybe_single().execute()
         )
-        if tenant_resp.data:
+        if shipping_tenant_resp.data:
             shipping_cents = _apply_shipping_rules(
-                zip_code, subtotal_cents, tenant_resp.data.get("business_info", {})
+                zip_code, subtotal_cents, shipping_tenant_resp.data.get("business_info", {})
             )
 
     total_cents = subtotal_cents + shipping_cents
@@ -353,6 +354,7 @@ async def execute_calculate_order(
         order_payload["shipping_data"] = {"zip": zip_code, "cost_cents": shipping_cents}
 
     order_resp = db.table("orders").insert(order_payload).execute()
+    # .insert() returns a list — [0] is intentional here (contrast with .maybe_single() above)
     order_id: str | None = order_resp.data[0]["id"] if order_resp.data else None
 
     return {
@@ -388,6 +390,8 @@ async def execute_check_availability(tenant_id: str, params: dict, db) -> dict:
     # Verificação de slot_duration
     if slot_duration <= 0:
         return {"error": "Duração do slot inválida. Deve ser maior que 0."}
+
+    day_names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
     day_key = day_names[target_date.weekday()]
     hours: dict = business_info.get("hours", {})
     day_hours = hours.get(day_key) or hours.get(str(target_date.weekday()))

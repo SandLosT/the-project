@@ -1,0 +1,197 @@
+-- =====================================================================
+-- Guardian — RLS Fix + Table Verification
+-- Run in Supabase Dashboard → SQL Editor
+--
+-- Root cause of error 42501:
+--   Even though service_role has BYPASSRLS in Supabase, PostgREST
+--   evaluates the policies when the JWT role claim doesn't resolve to
+--   a role with that attribute. These fixes cover all three layers:
+--   (1) table-level GRANTs, (2) BYPASSRLS on the role itself,
+--   (3) permissive policies as a last-resort fallback.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- 1. Ensure orders table exists
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.orders (
+    id               uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id        uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    total_cents      integer NOT NULL CHECK (total_cents >= 0),
+    items            jsonb NOT NULL,                -- [{catalog_id, name, qty, unit_price_cents}]
+    shipping_data    jsonb,                         -- {zip, address, cost_cents}
+    customer_info    jsonb NOT NULL,                -- {name, phone}
+    payment_status   text NOT NULL DEFAULT 'pending'
+                       CHECK (payment_status IN ('pending','paid','failed','refunded','expired')),
+    payment_provider text DEFAULT 'mercadopago',
+    payment_ref      text,                          -- Mercado Pago preference/payment ID
+    checkout_url     text,
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    updated_at       timestamptz NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------
+-- 2. Ensure appointments table exists
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.appointments (
+    id            uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id     uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    catalog_id    uuid REFERENCES public.catalog(id) ON DELETE SET NULL,
+    scheduled_at  timestamptz NOT NULL,             -- stored in UTC; display in local time on PWA
+    duration_min  integer NOT NULL DEFAULT 30,
+    customer_info jsonb NOT NULL,                   -- {name, phone, notes}
+    status        text NOT NULL DEFAULT 'confirmed'
+                    CHECK (status IN ('pending','confirmed','cancelled','completed','no_show')),
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    updated_at    timestamptz NOT NULL DEFAULT now()
+);
+
+-- Enable RLS on both (idempotent)
+ALTER TABLE public.orders       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
+
+-- ---------------------------------------------------------------------
+-- 3. updated_at triggers (idempotent)
+-- ---------------------------------------------------------------------
+DO $$
+DECLARE t text;
+BEGIN
+    FOR t IN SELECT unnest(ARRAY['orders', 'appointments']) LOOP
+        EXECUTE format('
+            DROP TRIGGER IF EXISTS trg_%1$s_updated_at ON public.%1$s;
+            CREATE TRIGGER trg_%1$s_updated_at
+                BEFORE UPDATE ON public.%1$s
+                FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+        ', t);
+    END LOOP;
+END$$;
+
+-- ---------------------------------------------------------------------
+-- 4. Indexes
+-- ---------------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_appointments_tenant_time
+    ON public.appointments (tenant_id, scheduled_at);
+
+CREATE INDEX IF NOT EXISTS idx_appointments_tenant_status
+    ON public.appointments (tenant_id, status, scheduled_at)
+    WHERE status IN ('confirmed', 'pending');
+
+CREATE INDEX IF NOT EXISTS idx_orders_tenant_status
+    ON public.orders (tenant_id, payment_status, created_at DESC);
+
+-- ---------------------------------------------------------------------
+-- 5. FIX — table-level GRANTs for service_role
+--    These must exist before BYPASSRLS can help. If the role doesn't
+--    have GRANT on the table, the query fails with 42501 before RLS
+--    is even evaluated.
+-- ---------------------------------------------------------------------
+GRANT ALL PRIVILEGES ON public.tenants       TO service_role;
+GRANT ALL PRIVILEGES ON public.catalog       TO service_role;
+GRANT ALL PRIVILEGES ON public.appointments  TO service_role;
+GRANT ALL PRIVILEGES ON public.orders        TO service_role;
+GRANT ALL PRIVILEGES ON public.conversations TO service_role;
+GRANT ALL PRIVILEGES ON public.messages      TO service_role;
+GRANT ALL PRIVILEGES ON public.notifications TO service_role;
+
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT USAGE ON SCHEMA public TO anon;
+
+-- ---------------------------------------------------------------------
+-- 6. FIX — ensure BYPASSRLS attribute on service_role
+--    Supabase sets this by default, but explicit ALTER prevents
+--    issues after project restores or Supabase plan migrations.
+-- ---------------------------------------------------------------------
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_roles
+        WHERE rolname = 'service_role' AND rolbypassrls = TRUE
+    ) THEN
+        ALTER ROLE service_role BYPASSRLS;
+        RAISE NOTICE 'BYPASSRLS granted to service_role';
+    ELSE
+        RAISE NOTICE 'service_role already has BYPASSRLS — no change needed';
+    END IF;
+END$$;
+
+-- ---------------------------------------------------------------------
+-- 7. FIX — belt-and-suspenders permissive policies for service_role
+--    If BYPASSRLS somehow doesn't apply (e.g. JWT role mapping issues),
+--    these PERMISSIVE policies allow service_role through at the policy
+--    layer. They coexist safely with the existing owner policies.
+-- ---------------------------------------------------------------------
+DO $$
+DECLARE tbl text;
+BEGIN
+    FOR tbl IN SELECT unnest(ARRAY[
+        'tenants', 'catalog', 'appointments', 'orders',
+        'conversations', 'messages', 'notifications'
+    ]) LOOP
+        EXECUTE format($f$
+            DROP POLICY IF EXISTS "service_role_all_%1$s" ON public.%1$s;
+            CREATE POLICY "service_role_all_%1$s"
+                ON public.%1$s
+                AS PERMISSIVE
+                FOR ALL
+                TO service_role
+                USING (true)
+                WITH CHECK (true);
+        $f$, tbl);
+    END LOOP;
+END$$;
+
+-- ---------------------------------------------------------------------
+-- 8. Owner policies for orders and appointments (PWA access)
+--    Tenants owners can read/manage their own data via the JS client.
+-- ---------------------------------------------------------------------
+DO $$
+DECLARE tbl text;
+BEGIN
+    FOR tbl IN SELECT unnest(ARRAY['orders', 'appointments']) LOOP
+        EXECUTE format($f$
+            DROP POLICY IF EXISTS "%1$s_owner_select" ON public.%1$s;
+            CREATE POLICY "%1$s_owner_select"
+                ON public.%1$s FOR SELECT
+                USING (public.is_tenant_owner(tenant_id));
+
+            DROP POLICY IF EXISTS "%1$s_owner_insert" ON public.%1$s;
+            CREATE POLICY "%1$s_owner_insert"
+                ON public.%1$s FOR INSERT
+                WITH CHECK (public.is_tenant_owner(tenant_id));
+
+            DROP POLICY IF EXISTS "%1$s_owner_update" ON public.%1$s;
+            CREATE POLICY "%1$s_owner_update"
+                ON public.%1$s FOR UPDATE
+                USING (public.is_tenant_owner(tenant_id))
+                WITH CHECK (public.is_tenant_owner(tenant_id));
+
+            DROP POLICY IF EXISTS "%1$s_owner_delete" ON public.%1$s;
+            CREATE POLICY "%1$s_owner_delete"
+                ON public.%1$s FOR DELETE
+                USING (public.is_tenant_owner(tenant_id));
+        $f$, tbl);
+    END LOOP;
+END$$;
+
+-- ---------------------------------------------------------------------
+-- 9. Realtime (idempotent — ALTER PUBLICATION ignores duplicates)
+-- ---------------------------------------------------------------------
+DO $$
+BEGIN
+    BEGIN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.orders;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+    BEGIN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.appointments;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END;
+END$$;
+
+-- ---------------------------------------------------------------------
+-- 10. Sanity check — run this SELECT to confirm service_role has BYPASSRLS
+-- ---------------------------------------------------------------------
+SELECT rolname, rolbypassrls
+FROM pg_roles
+WHERE rolname IN ('service_role', 'authenticated', 'anon', 'postgres')
+ORDER BY rolname;

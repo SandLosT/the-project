@@ -1,0 +1,31 @@
+-- =====================================================================
+-- DIAGNOSTIC ONLY — disable RLS on catalog for testing
+-- Run in Supabase Dashboard → SQL Editor
+-- Re-enable RLS after confirming the backend can read the data.
+-- =====================================================================
+
+-- Step 1: Completely disable RLS on catalog
+ALTER TABLE public.catalog DISABLE ROW LEVEL SECURITY;
+
+-- Step 2: Grant all privileges to every role
+GRANT ALL PRIVILEGES ON public.catalog TO service_role;
+GRANT ALL PRIVILEGES ON public.catalog TO authenticated;
+GRANT ALL PRIVILEGES ON public.catalog TO anon;
+
+-- Step 3: Verify — should show is_rls_enabled = false
+SELECT
+    relname        AS table_name,
+    relrowsecurity AS is_rls_enabled
+FROM pg_class
+WHERE relname = 'catalog';
+
+-- Step 4: Count rows directly (run this to confirm the data is really there)
+SELECT COUNT(*), tenant_id, is_active
+FROM public.catalog
+GROUP BY tenant_id, is_active;
+
+-- =====================================================================
+-- TO RE-ENABLE after the test:
+--
+-- ALTER TABLE public.catalog ENABLE ROW LEVEL SECURITY;
+-- =====================================================================

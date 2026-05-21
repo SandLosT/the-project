@@ -55,7 +55,7 @@ log = logging.getLogger("guardian")
 app = FastAPI(title="Guardian Control Tower", version="1.0.0")
 openai_client = AsyncOpenAI(api_key=OPENAI_API_KEY)
 
-WHATSAPP_API_BASE = "https://graph.facebook.com/v19.0"
+WHATSAPP_API_BASE = "https://graph.facebook.com/v25.0"
 MODEL = "gpt-4o-mini"
 MAX_HISTORY_MESSAGES = 12
 MAX_TOOL_ROUNDS = 5
@@ -128,12 +128,31 @@ async def send_whatsapp_message(phone_number_id: str, to: str, text: str) -> Non
     }
     async with httpx.AsyncClient(timeout=15) as client:
         resp = await client.post(url, headers=headers, json=payload)
+
+    try:
+        resp_body: dict = resp.json()
+    except Exception:
+        resp_body = {"raw": resp.text}
+
     if resp.status_code >= 400:
         log.error(json.dumps({
             "event": "whatsapp_send_error",
             "status": resp.status_code,
-            "body": resp.text,
+            "to": to,
+            "body": resp_body,
         }))
+        return
+
+    # v25.0 returns messages[0].id — capture it for delivery tracing
+    message_id: str = (
+        resp_body.get("messages", [{}])[0].get("id", "")
+    )
+    log.info(json.dumps({
+        "event": "whatsapp_message_sent",
+        "status": resp.status_code,
+        "to": to,
+        "message_id": message_id,
+    }))
 
 
 def _verify_signature(raw_body: bytes, signature_header: str) -> bool:
