@@ -46,7 +46,9 @@ TOOL_CALCULATE_ORDER: dict = {
         "name": "calculate_order",
         "description": (
             "Valida os itens e calcula o total do pedido usando preços autoritativos do banco. "
-            "Cria o registro de pedido e retorna o order_id necessário para generate_checkout."
+            "Cria o registro de pedido e retorna o order_id necessário para generate_checkout. "
+            "Para itens vendidos por peso (sale_unit='kg' ou 'g'), informe quantity como o valor "
+            "numérico e unit como a unidade (ex: quantity=300, unit='g' para 300 gramas)."
         ),
         "parameters": {
             "type": "object",
@@ -62,9 +64,21 @@ TOOL_CALCULATE_ORDER: dict = {
                                 "description": "UUID do item no catálogo (use get_catalog para obtê-lo).",
                             },
                             "quantity": {
-                                "type": "integer",
-                                "description": "Quantidade desejada.",
-                                "minimum": 1,
+                                "type": "number",
+                                "description": (
+                                    "Quantidade desejada. Para itens por unidade: número inteiro. "
+                                    "Para itens por peso: valor numérico no unit informado "
+                                    "(ex: 300 para 300 g, 2.5 para 2,5 kg)."
+                                ),
+                                "minimum": 0,
+                            },
+                            "unit": {
+                                "type": "string",
+                                "enum": ["unit", "kg", "g"],
+                                "description": (
+                                    "Unidade de medida: 'unit' para itens por peça (padrão), "
+                                    "'kg' ou 'g' para itens vendidos por peso."
+                                ),
                             },
                         },
                         "required": ["item_id", "quantity"],
@@ -238,19 +252,27 @@ async def execute_get_catalog(tenant_id: str, db) -> dict:
     if not rows:
         return "No active products found in the database for this store."
 
-    items = [
-        {
+    items = []
+    for row in rows:
+        sale_unit = row.get("sale_unit", "unit")
+        price_label = (
+            f"R$ {row['price_cents']/100:,.2f}/kg".replace(",", "X").replace(".", ",").replace("X", ".")
+            if sale_unit in ("kg", "g")
+            else f"R$ {row['price_cents']/100:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        )
+        item: dict = {
             "id": row["id"],
             "name": row["name"],
             "description": row.get("description") or "",
             "type": row["type"],
-            "price": row["price_cents"] / 100,
+            "sale_unit": sale_unit,
             "price_cents": row["price_cents"],
+            "price_display": price_label,
             "stock_status": row["stock_status"],
-            "metadata": row.get("metadata") or {},
         }
-        for row in rows
-    ]
+        if sale_unit in ("kg", "g"):
+            item["min_fraction_grams"] = row.get("min_fraction_grams")
+        items.append(item)
 
     _catalog_cache[tenant_id] = items
     return {"items": items}
@@ -272,10 +294,7 @@ def _apply_shipping_rules(zip_code: str, subtotal_cents: int, business_info: dic
 async def execute_calculate_order(
     tenant_id: str, params: dict, db, feature_flags: dict, conversation_id: str | None = None
 ) -> dict:
-    tenant_resp = (
-        db.table("tenants").select("business_info").eq("id", tenant_id).maybe_single().execute()
-    )
-    tenant_data = tenant_resp.data if (tenant_resp and tenant_resp.data) else {}
+    from services.weighing import normalize_to_grams, snap_to_fraction, weighable_line_cents
 
     items_input: list[dict] = params["items"]
     customer_name: str = params["customer_name"]
@@ -284,10 +303,10 @@ async def execute_calculate_order(
 
     item_ids = [i["item_id"] for i in items_input]
 
-    # Prices come from DB — the AI cannot supply or override them
+    # Prices and units come from DB — the AI cannot supply or override them
     resp = (
         db.table("catalog")
-        .select("id, name, price_cents, stock_status, is_active")
+        .select("id, name, price_cents, stock_status, is_active, sale_unit, min_fraction_grams")
         .eq("tenant_id", tenant_id)
         .in_("id", item_ids)
         .execute()
@@ -302,10 +321,8 @@ async def execute_calculate_order(
 
     for item_input in items_input:
         item_id = item_input["item_id"]
-        try:
-            qty = int(item_input["quantity"])
-        except (ValueError, TypeError):
-            return {"error": f"Quantidade inválida para o item '{item_id}'. Deve ser um número inteiro."}
+        raw_qty = item_input.get("quantity")
+        request_unit: str = item_input.get("unit", "unit")
 
         if item_id not in catalog_map:
             return {"error": f"Item '{item_id}' não encontrado no catálogo deste negócio."}
@@ -316,21 +333,59 @@ async def execute_calculate_order(
         if cat["stock_status"] == "out":
             return {"error": f"Item '{cat['name']}' está fora de estoque."}
 
-        line_total = cat["price_cents"] * qty
-        subtotal_cents += line_total
-        items_resolved.append(
-            {
+        sale_unit: str = cat.get("sale_unit") or "unit"
+
+        if sale_unit in ("kg", "g"):
+            # Weighable path — authoritative math from weighing service
+            try:
+                raw_qty_float = float(raw_qty)
+            except (ValueError, TypeError):
+                return {"error": f"Quantidade inválida para '{cat['name']}'. Informe um número."}
+
+            # If the AI sent unit='unit' for a weighable item, treat quantity as grams
+            effective_unit = request_unit if request_unit in ("kg", "g") else "g"
+            try:
+                grams = normalize_to_grams(raw_qty_float, effective_unit)
+            except ValueError as exc:
+                return {"error": str(exc)}
+
+            min_frac: int = cat.get("min_fraction_grams") or 1
+            try:
+                grams = snap_to_fraction(grams, min_frac)
+            except ValueError as exc:
+                return {"error": f"{cat['name']}: {exc}"}
+
+            line_total = weighable_line_cents(grams, cat["price_cents"])
+            subtotal_cents += line_total
+            items_resolved.append({
                 "catalog_id": item_id,
                 "name": cat["name"],
+                "sale_unit": sale_unit,
+                "grams": grams,
+                "price_per_kg_cents": cat["price_cents"],
+                "line_total_cents": line_total,
+            })
+
+        else:
+            # Unit path — unchanged integer arithmetic
+            try:
+                qty = int(raw_qty)
+            except (ValueError, TypeError):
+                return {"error": f"Quantidade inválida para o item '{item_id}'. Deve ser um número inteiro."}
+
+            line_total = cat["price_cents"] * qty
+            subtotal_cents += line_total
+            items_resolved.append({
+                "catalog_id": item_id,
+                "name": cat["name"],
+                "sale_unit": "unit",
                 "qty": qty,
                 "unit_price_cents": cat["price_cents"],
                 "line_total_cents": line_total,
-            }
-        )
+            })
 
     shipping_cents = 0
     if zip_code and feature_flags.get("enable_shipping"):
-        # Use a distinct name to avoid shadowing the tenant_resp from the top of this function
         shipping_tenant_resp = (
             db.table("tenants").select("business_info").eq("id", tenant_id).maybe_single().execute()
         )
@@ -354,7 +409,7 @@ async def execute_calculate_order(
         order_payload["shipping_data"] = {"zip": zip_code, "cost_cents": shipping_cents}
 
     order_resp = db.table("orders").insert(order_payload).execute()
-    # .insert() returns a list — [0] is intentional here (contrast with .maybe_single() above)
+    # .insert() returns a list — [0] is intentional (contrast with .maybe_single() above)
     order_id: str | None = order_resp.data[0]["id"] if order_resp.data else None
 
     return {

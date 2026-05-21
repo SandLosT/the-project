@@ -478,6 +478,164 @@ async def health() -> dict:
 
 
 # ─────────────────────────────────────────────────────────────
+# MercadoPago webhook — render-ready notification on payment confirmation
+# ─────────────────────────────────────────────────────────────
+
+def _fmt_brl(cents: int) -> str:
+    """Format integer cents as Brazilian Real: 2740 → 'R$ 27,40'."""
+    brl = cents / 100
+    s = f"{brl:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"R$ {s}"
+
+
+def _fmt_brl_per_kg(cents: int) -> str:
+    return f"{_fmt_brl(cents)}/kg"
+
+
+def _fmt_display_qty(item: dict) -> str:
+    sale_unit = item.get("sale_unit", "unit")
+    if sale_unit in ("kg", "g"):
+        grams: int = item.get("grams", 0)
+        if grams >= 1000 and grams % 1000 == 0:
+            return f"{grams // 1000} kg"
+        if grams >= 1000:
+            kg_str = f"{grams / 1000:.3g}".replace(".", ",")
+            return f"{kg_str} kg"
+        return f"{grams} g"
+    return f"{item.get('qty', 1)} un"
+
+
+def _build_notification_items(order_items: list[dict]) -> list[dict]:
+    result = []
+    for item in order_items:
+        sale_unit = item.get("sale_unit", "unit")
+        entry: dict = {
+            "name": item.get("name", ""),
+            "sale_unit": sale_unit,
+            "display_qty": _fmt_display_qty(item),
+            "line_total": _fmt_brl(item.get("line_total_cents", 0)),
+        }
+        if sale_unit in ("kg", "g"):
+            entry["grams"] = item.get("grams", 0)
+            entry["unit_price"] = _fmt_brl_per_kg(item.get("price_per_kg_cents", 0))
+        result.append(entry)
+    return result
+
+
+@app.post("/webhook/mercadopago", summary="MercadoPago payment notification")
+async def mercadopago_webhook(request: Request) -> dict:
+    """Receives an IPN/webhook notification from MercadoPago, verifies the payment
+    with the tenant's own access token, flips the order to 'paid', and writes a
+    render-ready notifications row for the dashboard SSE stream."""
+    try:
+        body = await request.json()
+    except Exception:
+        return {"status": "ignored"}
+
+    # MP sends {type: "payment", data: {id: "<payment_id>"}} (Webhooks v2)
+    # or query-param ?topic=payment&id=<payment_id> (IPN legacy).
+    notification_type = body.get("type") or request.query_params.get("topic", "")
+    if notification_type != "payment":
+        return {"status": "ignored"}
+
+    payment_id = str(
+        (body.get("data") or {}).get("id")
+        or body.get("id")
+        or request.query_params.get("id", "")
+    )
+    if not payment_id:
+        return {"status": "ignored"}
+
+    db = get_db()
+
+    # Locate the order — external_reference is our order UUID (set at checkout creation)
+    order_resp = (
+        db.table("orders")
+        .select("id, tenant_id, total_cents, items, customer_info")
+        .eq("payment_ref", payment_id)
+        .execute()
+    )
+    if not order_resp.data:
+        # Fallback: look by external_reference in the body (MP sometimes includes it)
+        ext_ref = body.get("external_reference") or (body.get("data") or {}).get("external_reference")
+        if ext_ref:
+            order_resp = (
+                db.table("orders")
+                .select("id, tenant_id, total_cents, items, customer_info")
+                .eq("id", ext_ref)
+                .execute()
+            )
+    if not order_resp.data:
+        return {"status": "ignored"}
+
+    order = order_resp.data[0]
+    tenant_id: str = order["tenant_id"]
+    order_id: str = order["id"]
+
+    # Verify with MP using the tenant's own access token
+    tenant_resp = (
+        db.table("tenants")
+        .select("payment_config")
+        .eq("id", tenant_id)
+        .maybe_single()
+        .execute()
+    )
+    mp_token: str | None = (
+        (tenant_resp.data or {}).get("payment_config") or {}
+    ).get("mp_access_token")
+
+    if mp_token:
+        try:
+            import mercadopago  # lazy import — only when flag is active
+            sdk = mercadopago.SDK(mp_token)
+            pay_resp = sdk.payment().get(payment_id)
+            if pay_resp["status"] not in (200, 201):
+                return {"status": "ignored"}
+            if pay_resp["response"].get("status") != "approved":
+                return {"status": "ignored"}
+        except Exception:
+            log.exception(json.dumps({"event": "mp_verification_error", "payment_id": payment_id}))
+            return {"status": "error"}
+    else:
+        log.warning(json.dumps({"event": "mp_token_missing", "tenant_id": tenant_id}))
+        return {"status": "ignored"}
+
+    paid_at = datetime.now(timezone.utc)
+
+    db.table("orders").update({
+        "payment_status": "paid",
+        "paid_at": paid_at.isoformat(),
+    }).eq("id", order_id).eq("tenant_id", tenant_id).execute()
+
+    customer_info: dict = order.get("customer_info") or {}
+    total_cents: int = order.get("total_cents", 0)
+
+    notification_payload: dict = {
+        "order_id": order_id,
+        "customer_name": customer_info.get("name", ""),
+        "total": _fmt_brl(total_cents),
+        "total_cents": total_cents,
+        "paid_at": paid_at.isoformat(),
+        "items": _build_notification_items(order.get("items") or []),
+    }
+
+    db.table("notifications").insert({
+        "tenant_id": tenant_id,
+        "type": "payment",
+        "payload": notification_payload,
+    }).execute()
+
+    log.info(json.dumps({
+        "event": "payment_confirmed",
+        "tenant_id": tenant_id,
+        "order_id": order_id,
+        "total_cents": total_cents,
+    }))
+
+    return {"status": "ok"}
+
+
+# ─────────────────────────────────────────────────────────────
 # Debug endpoint — simulates WhatsApp conversation via raw HTTP.
 # Use while Meta API is under review. Gate behind env flag before going live.
 # ─────────────────────────────────────────────────────────────
