@@ -24,6 +24,7 @@ import httpx
 import sentry_sdk
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from openai import AsyncOpenAI
 from pydantic import BaseModel
 
@@ -53,6 +54,28 @@ logging.basicConfig(
 log = logging.getLogger("guardian")
 
 app = FastAPI(title="Guardian Control Tower", version="1.0.0")
+
+# CORS — allow only the PWA origin; webhook routes are machine-to-machine
+_PWA_ORIGIN = os.environ.get("PWA_ORIGIN", "http://localhost:5173")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[_PWA_ORIGIN],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+# Mount API routers
+from api.auth import router as auth_router
+from api.catalog import router as catalog_router
+from api.orders import router as orders_router
+from api.tenants import router as tenants_router
+
+_API_PREFIX = "/api/v1"
+app.include_router(auth_router,    prefix=_API_PREFIX)
+app.include_router(tenants_router, prefix=_API_PREFIX)
+app.include_router(catalog_router, prefix=_API_PREFIX)
+app.include_router(orders_router,  prefix=_API_PREFIX)
+
 openai_client = AsyncOpenAI(api_key=OPENAI_API_KEY)
 
 WHATSAPP_API_BASE = "https://graph.facebook.com/v25.0"
