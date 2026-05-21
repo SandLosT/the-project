@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-05-20T00:00:00Z",
+  "title": "Design System: Guardian",
+  "extensions": {
+    "colorMeta": {
+      "clarity-green": {
+        "role": "primary",
+        "displayName": "Clarity Green",
+        "canonical": "oklch(51.8% 0.177 142.5)",
+        "tonalRamp": ["#011d01", "#023802", "#035503", "#056605", "#008000", "#2d8f2d", "#72b872", "#aad5aa", "#ecf5ec"]
+      },
+      "clarity-green-hover": {
+        "role": "primary-hover",
+        "displayName": "Clarity Green (Hover)",
+        "canonical": "oklch(43% 0.16 142.5)",
+        "tonalRamp": ["#011201", "#022002", "#033503", "#054305", "#006600", "#1a7a1a", "#5ca85c", "#9acf9a", "#e2f2e2"]
+      },
+      "clarity-green-muted": {
+        "role": "primary-muted",
+        "displayName": "Clarity Green (Muted)",
+        "canonical": "oklch(95% 0.018 142.5)",
+        "tonalRamp": ["#011d01", "#035503", "#008000", "#2d8f2d", "#72b872", "#aad5aa", "#d0ebd0", "#e4f4e4", "#ecf5ec"]
+      },
+      "surface-page": {
+        "role": "neutral",
+        "displayName": "Page Background",
+        "canonical": "oklch(98.3% 0.006 240)",
+        "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#f8fafc"]
+      },
+      "surface-ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(19% 0.03 254)",
+        "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#f8fafc"]
+      }
+    },
+    "typographyMeta": {
+      "display":    { "displayName": "Display",    "purpose": "Page-level hero labels. One per screen maximum." },
+      "heading":    { "displayName": "Heading",    "purpose": "Section headings, card titles, modal headers." },
+      "subheading": { "displayName": "Subheading", "purpose": "Step titles, card subtitles, callout leads." },
+      "body":       { "displayName": "Body",       "purpose": "Primary reading text. 65-75ch max line length." },
+      "small":      { "displayName": "Small",      "purpose": "Supporting text, form hints, metadata rows." },
+      "caption":    { "displayName": "Caption",    "purpose": "Labels, timestamps, step indicators, fine print." }
+    },
+    "shadows": [
+      {
+        "name": "subtle",
+        "value": "0 1px 3px 0 rgb(15 23 42 / 0.06), 0 1px 2px -1px rgb(15 23 42 / 0.04)",
+        "purpose": "Cards, raised containers, switch thumb. The minimum shadow."
+      },
+      {
+        "name": "card",
+        "value": "0 4px 24px -4px rgb(15 23 42 / 0.08), 0 1px 3px 0 rgb(15 23 42 / 0.04)",
+        "purpose": "Primary focal content blocks that need clear separation from the page canvas."
+      }
+    ],
+    "motion": [
+      { "name": "color-transition", "value": "transition-colors duration-150", "purpose": "Default state transition for buttons and interactive elements." },
+      { "name": "slow-transition",  "value": "transition-all duration-300",    "purpose": "Step indicator circles and connectors (progress changes feel considered, not jumpy)." },
+      { "name": "switch-slide",     "value": "transition-transform duration-200", "purpose": "Switch thumb sliding. Fast enough to feel responsive, slow enough to be readable." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main call to action. Clarity Green fill with white text. Used for Next, Submit, and primary page actions.",
+      "html": "<button class=\"ds-btn-primary\">Próximo →</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; height: 2.5rem; padding: 0 1rem; background-color: #008000; color: #ffffff; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; line-height: 1.375rem; border: none; border-radius: 0.5rem; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-primary:hover { background-color: #006600; } .ds-btn-primary:active { background-color: #006600; } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #008000; } .ds-btn-primary:disabled { opacity: 0.4; pointer-events: none; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action. White background with slate border. For tertiary CTAs and destructive-cancel pairs.",
+      "html": "<button class=\"ds-btn-outline\">Criar outro assistente</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; height: 2.5rem; padding: 0 1rem; background-color: #ffffff; color: #334155; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; border: 1px solid #e2e8f0; border-radius: 0.5rem; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; } .ds-btn-outline:hover { background-color: #f1f5f9; border-color: #cbd5e1; } .ds-btn-outline:focus-visible { outline: none; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #008000; } .ds-btn-outline:disabled { opacity: 0.4; pointer-events: none; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Lowest-weight action. No background at rest. Used for sign-out, back navigation, and icon-only controls.",
+      "html": "<button class=\"ds-btn-ghost\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><polyline points=\"16 17 21 12 16 7\"/><line x1=\"21\" y1=\"12\" x2=\"9\" y2=\"12\"/></svg> Sair</button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; height: 2.5rem; padding: 0 1rem; background-color: transparent; color: #64748b; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; border: none; border-radius: 0.5rem; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; } .ds-btn-ghost:hover { background-color: #f1f5f9; color: #0f172a; } .ds-btn-ghost:focus-visible { outline: none; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #008000; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Standard form field. Bordered stroke on white. Focus shifts border and ring to Clarity Green.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-field-label\" for=\"ds-input-demo\">E-mail</label><input class=\"ds-input\" id=\"ds-input-demo\" type=\"email\" placeholder=\"voce@exemplo.com\"></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 0.375rem; } .ds-field-label { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; color: #334155; } .ds-input { width: 100%; background-color: #ffffff; color: #0f172a; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 1rem; line-height: 1.625rem; padding: 0.625rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 0.5rem; transition: border-color 150ms ease, box-shadow 150ms ease; outline: none; } .ds-input::placeholder { color: #94a3b8; } .ds-input:focus { border-color: #008000; box-shadow: 0 0 0 1px #008000; } .ds-input:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Toggle Switch",
+      "kind": "custom",
+      "refersTo": "button-primary",
+      "description": "Accessibility-first toggle. Thumb slides across a track that shifts from slate to Clarity Green. Used in feature flag configuration.",
+      "html": "<button class=\"ds-switch ds-switch--on\" type=\"button\" role=\"switch\" aria-checked=\"true\"><span class=\"ds-switch-thumb\"></span></button>",
+      "css": ".ds-switch { position: relative; display: inline-flex; align-items: center; width: 2.75rem; height: 1.5rem; border-radius: 9999px; border: none; cursor: pointer; transition: background-color 200ms ease; background-color: #008000; } .ds-switch--off { background-color: #cbd5e1; } .ds-switch:focus-visible { outline: none; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #008000; } .ds-switch:disabled { opacity: 0.4; cursor: not-allowed; } .ds-switch-thumb { pointer-events: none; display: inline-block; width: 1rem; height: 1rem; border-radius: 9999px; background-color: #ffffff; box-shadow: 0 1px 3px 0 rgb(15 23 42 / 0.06); transform: translateX(1.5rem); transition: transform 200ms ease; } .ds-switch--off .ds-switch-thumb { transform: translateX(0.25rem); }"
+    },
+    {
+      "name": "App Header",
+      "kind": "nav",
+      "refersTo": "button-ghost",
+      "description": "Top bar shared across all app screens. Brand mark left, user action right. White background, bottom border.",
+      "html": "<header class=\"ds-header\"><div class=\"ds-header-inner\"><div class=\"ds-brand\"><div class=\"ds-brand-mark\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"white\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polygon points=\"13 2 3 14 12 14 11 22 21 10 12 10 13 2\"/></svg></div><span class=\"ds-brand-name\">Guardian</span></div><button class=\"ds-btn-ghost\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><polyline points=\"16 17 21 12 16 7\"/><line x1=\"21\" y1=\"12\" x2=\"9\" y2=\"12\"/></svg> Sair</button></div></header>",
+      "css": ".ds-header { background-color: #ffffff; border-bottom: 1px solid #e2e8f0; } .ds-header-inner { max-width: 80rem; margin: 0 auto; padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; } .ds-brand { display: flex; align-items: center; gap: 0.625rem; } .ds-brand-mark { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; background-color: #008000; border-radius: 0.5rem; } .ds-brand-name { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 600; color: #0f172a; letter-spacing: -0.01em; } .ds-btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; height: 2rem; padding: 0 0.75rem; background-color: transparent; color: #64748b; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; font-weight: 500; border: none; border-radius: 0.5rem; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; } .ds-btn-ghost:hover { background-color: #f1f5f9; color: #0f172a; }"
+    },
+    {
+      "name": "Wizard Step Indicator",
+      "kind": "custom",
+      "refersTo": "button-primary",
+      "description": "Signature component. Horizontal progress rail for the onboarding wizard. Done/Active/Pending states with animated connectors.",
+      "html": "<ol class=\"ds-steps\"><li class=\"ds-step ds-step--done\"><div class=\"ds-step-circle\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"white\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"20 6 9 17 4 12\"/></svg></div><span class=\"ds-step-label\">Negócio</span></li><div class=\"ds-step-connector ds-step-connector--done\"></div><li class=\"ds-step ds-step--active\"><div class=\"ds-step-circle\"><span>2</span></div><span class=\"ds-step-label ds-step-label--active\">IA</span></li><div class=\"ds-step-connector\"></div><li class=\"ds-step\"><div class=\"ds-step-circle ds-step-circle--pending\"><span>3</span></div><span class=\"ds-step-label ds-step-label--pending\">Catálogo</span></li><div class=\"ds-step-connector\"></div><li class=\"ds-step\"><div class=\"ds-step-circle ds-step-circle--pending\"><span>4</span></div><span class=\"ds-step-label ds-step-label--pending\">Config</span></li></ol>",
+      "css": ".ds-steps { display: flex; align-items: center; list-style: none; padding: 0; margin: 0; gap: 0; } .ds-step { display: flex; flex-direction: column; align-items: center; gap: 0.375rem; flex-shrink: 0; } .ds-step-circle { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 9999px; border: 2px solid #008000; background-color: #008000; color: #ffffff; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; font-weight: 600; transition: all 300ms ease; } .ds-step-circle--pending { border-color: #e2e8f0; background-color: #ffffff; color: #94a3b8; } .ds-step-label { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; line-height: 1.125rem; color: #94a3b8; text-align: center; } .ds-step-label--active { color: #008000; font-weight: 500; } .ds-step-label--pending { color: #94a3b8; } .ds-step-connector { flex: 1; height: 1px; background-color: #e2e8f0; margin-bottom: 1.25rem; transition: background-color 300ms ease; } .ds-step-connector--done { background-color: #008000; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Trusted Instrument",
+    "overview": "Guardian's visual system is built around the same logic as well-made professional tools: nothing is decorative, everything communicates. The surface is light, clear, and purposeful. A business owner should open this product and immediately know where to look and what to do next. Authority is earned through precision, not personality.\n\nDensity is deliberately moderate. Enough breathing room to feel premium; tight enough to signal that this is a working tool, not a portfolio. Every screen has a clear primary action. Competing visual weight is eliminated before it appears.\n\nWhat this system is not: it is not a dashboard drowning in widgets. Not a consumer app with rounded blobs and joyful illustrations. Not a WhatsApp-adjacent tool. Not a dark-mode-first developer product.",
+    "keyCharacteristics": [
+      "Light-first, always",
+      "One clear primary action per surface",
+      "Clarity Green used precisely: on actions and confirmed states only",
+      "Inter throughout: neutral, professional, legible at every scale",
+      "Shadows are earned, not assumed",
+      "Portuguese-language copy, Brazilian business context"
+    ],
+    "rules": [
+      { "name": "The Precision Rule",      "body": "Clarity Green appears only on interactive and state elements: buttons, active step circles, on-state switches, focus rings, confirmed checkmarks. It never decorates layout. If it isn't an action or a confirmed state, it isn't green.", "section": "colors" },
+      { "name": "The No-Pure-Ends Rule",   "body": "Neither #000000 nor #ffffff appears anywhere. Ink is #0f172a; white backgrounds carry the default (#f8fafc or explicit white with border).", "section": "colors" },
+      { "name": "The Named-Scale Rule",    "body": "Components use the six named scale keys (display, heading, subheading, body, small, caption) exclusively. Arbitrary rem values in component code are prohibited.", "section": "typography" },
+      { "name": "The Weight-Before-Size Rule", "body": "Increase weight before increasing size. A 500→600 shift reads as hierarchy without changing the spatial rhythm. Reserve scale jumps for primary headings.", "section": "typography" },
+      { "name": "The Flatness Rule",       "body": "Surfaces are flat at rest. A shadow is a response to elevation (floating panel, focused card, modal), never a default decoration. When in doubt, remove the shadow and use a border instead.", "section": "elevation" },
+      { "name": "The Buttons-Don't-Shadow Rule", "body": "Interactive elements (buttons, inputs, chips) shift color on state change. They do not lift, glow, or shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use Clarity Green exclusively on interactive and state elements: primary buttons, active wizard steps, on-state switches, focus rings, confirmed checkmarks.",
+      "Do use Inter's weight range (400–600) to establish hierarchy before reaching for size increases.",
+      "Do cap prose and form label copy at 65–75ch line length.",
+      "Do let surface color steps do the layering work: page background → white card → bordered container.",
+      "Do use the six named scale keys (display, heading, subheading, body, small, caption) exclusively.",
+      "Do apply negative letter-spacing to heading and display text.",
+      "Do use ring-2 ring-brand ring-offset-1 on all focus-visible states.",
+      "Do confirm every active/completed state with Clarity Green."
+    ],
+    "donts": [
+      "Don't build cluttered widget layouts. One primary task per screen.",
+      "Don't use WhatsApp's green (#25D366) or borrow the messaging app's visual grammar.",
+      "Don't use dark mode surfaces as a default. Light-first is mandatory.",
+      "Don't use consumer-app playfulness: bubbly shapes, emoji-heavy labels, celebration animations.",
+      "Don't use border-left greater than 1px as a colored accent stripe on cards or callouts.",
+      "Don't use gradient text (background-clip: text with a gradient).",
+      "Don't apply shadow-card to ordinary UI elements. Shadows signal genuine elevation.",
+      "Don't nest cards. A card inside a card is always the wrong answer.",
+      "Don't use Clarity Green for decorative purposes: section dividers, background washes, illustration accents."
+    ]
+  }
+}
