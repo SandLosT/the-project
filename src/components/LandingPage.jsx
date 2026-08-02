@@ -6,19 +6,36 @@ import { Zap, Play, ShoppingCart, CalendarDays, Truck, ChevronRight } from 'luci
 // ─── Root ─────────────────────────────────────────────────────────────────────
 
 export default function LandingPage() {
-  const { user } = useAuth()
+  const { user, tenant, loading } = useAuth()
   const navigate = useNavigate()
-  const ctaPath = user ? '/dashboard' : '/auth'
-  const handleCta = () => navigate(ctaPath)
+
+  /**
+   * Smart CTA handler — waits for both the session AND the tenant check to
+   * resolve before deciding where to send the user. While `loading` is true
+   * the click is a no-op, which prevents the 409 race condition where the app
+   * starts a POST /api/v1/tenants before knowing the tenant already exists.
+   *
+   * Decision tree:
+   *   loading        → ignore (auth + tenant check still in flight)
+   *   no user        → /auth  (unauthenticated)
+   *   user + tenant  → /dashboard  (returning user — already onboarded)
+   *   user, no tenant → /onboarding (new user — needs to create their tenant)
+   */
+  function handleCta() {
+    if (loading) return
+    if (!user)  { navigate('/auth');        return }
+    if (tenant) { navigate('/dashboard');   return }
+    navigate('/onboarding')
+  }
 
   return (
     <div className="min-h-screen bg-surface-0">
-      <LandingHeader user={user} onCta={handleCta} />
-      <HeroSection onCta={handleCta} />
+      <LandingHeader user={user} loading={loading} onCta={handleCta} />
+      <HeroSection loading={loading} onCta={handleCta} />
       <VideoSection />
       <SimulatorSection />
       <PillarsSection />
-      <FinalCtaSection user={user} onCta={handleCta} />
+      <FinalCtaSection user={user} loading={loading} onCta={handleCta} />
       <SiteFooter />
     </div>
   )
@@ -26,7 +43,7 @@ export default function LandingPage() {
 
 // ─── Header ───────────────────────────────────────────────────────────────────
 
-function LandingHeader({ user, onCta }) {
+function LandingHeader({ user, loading, onCta }) {
   return (
     <header className="sticky top-0 z-10 border-b border-surface-100 bg-white">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
@@ -41,8 +58,9 @@ function LandingHeader({ user, onCta }) {
 
         <div className="flex items-center gap-2">
           {user ? (
-            <Button size="sm" onClick={onCta}>
-              Ir para o painel
+            // Disable while tenant check is in flight — prevents premature navigation
+            <Button size="sm" onClick={onCta} disabled={loading}>
+              {loading ? 'Carregando…' : 'Ir para o painel'}
             </Button>
           ) : (
             <>
@@ -62,7 +80,7 @@ function LandingHeader({ user, onCta }) {
 
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 
-function HeroSection({ onCta }) {
+function HeroSection({ loading, onCta }) {
   return (
     <section className="border-b border-surface-100 bg-white">
       <div className="mx-auto max-w-3xl px-6 py-24 text-center md:py-32">
@@ -95,7 +113,7 @@ function HeroSection({ onCta }) {
 
         {/* CTA cluster */}
         <div className="mt-10 flex flex-col items-center gap-3">
-          <Button size="lg" onClick={onCta} className="gap-2 px-8">
+          <Button size="lg" onClick={onCta} disabled={loading} className="gap-2 px-8">
             Criar meu assistente grátis
             <ChevronRight className="h-4 w-4" />
           </Button>
@@ -386,7 +404,7 @@ function PillarCard({ Icon, title, subtitle, body }) {
 
 // ─── Final CTA ────────────────────────────────────────────────────────────────
 
-function FinalCtaSection({ user, onCta }) {
+function FinalCtaSection({ user, loading, onCta }) {
   return (
     <section className="bg-white">
       <div className="mx-auto max-w-2xl px-6 py-20 text-center md:py-24">
@@ -399,7 +417,7 @@ function FinalCtaSection({ user, onCta }) {
         <p className="mx-auto mt-4 max-w-md text-small text-surface-500">
           Configure seu assistente em 2 minutos e deixe a IA cuidar dos pedidos, agendamentos e cobranças enquanto você foca no que importa.
         </p>
-        <Button size="lg" onClick={onCta} className="mt-8 gap-2 px-8">
+        <Button size="lg" onClick={onCta} disabled={loading} className="mt-8 gap-2 px-8">
           {user ? 'Ir para o painel' : 'Criar meu assistente grátis'}
           <ChevronRight className="h-4 w-4" />
         </Button>

@@ -19,7 +19,7 @@ const INITIAL_STATE = {
 
   // Step 3 — Catalog Seeding
   catalogItems: [
-    { id: crypto.randomUUID(), name: '', price: '', type: 'service', description: '' },
+    { id: crypto.randomUUID(), name: '', price: '', type: 'service', description: '', sale_unit: 'unit', min_fraction_grams: null },
   ],
 
   // Step 4 — Feature Flags
@@ -68,7 +68,7 @@ function buildBusinessInfo({ category, whatsappE164 }) {
 }
 
 export function useOnboarding() {
-  const { user } = useAuth()
+  const { refreshTenant } = useAuth()
   const navigate = useNavigate()
 
   const [step, setStep]             = useState(1)
@@ -96,7 +96,7 @@ export function useOnboarding() {
       ...prev,
       catalogItems: [
         ...prev.catalogItems,
-        { id: crypto.randomUUID(), name: '', price: '', type: 'service', description: '' },
+        { id: crypto.randomUUID(), name: '', price: '', type: 'service', description: '', sale_unit: 'unit', min_fraction_grams: null },
       ],
     }))
   }
@@ -120,10 +120,12 @@ export function useOnboarding() {
   // ─── Navigation ──────────────────────────────────────────────────────────
 
   function nextStep() {
+    setSubmitError('')
     setStep((s) => Math.min(s + 1, TOTAL_STEPS))
   }
 
   function prevStep() {
+    setSubmitError('')
     setStep((s) => Math.max(s - 1, 1))
   }
 
@@ -150,16 +152,29 @@ export function useOnboarding() {
         feature_flags:     data.featureFlags,
         catalog: data.catalogItems
           .filter((item) => item.name.trim())
-          .map((item) => ({
-            name:        item.name.trim(),
-            description: item.description.trim(),
-            price_cents: Math.round(parseBRL(item.price) * 100),
-            type:        item.type,
-            sale_unit:   'unit',
-          })),
+          .map((item) => {
+            const isFractional = item.sale_unit === 'kg' || item.sale_unit === 'g'
+            return {
+              name:               item.name.trim(),
+              description:        item.description.trim(),
+              price_cents:        Math.round(parseBRL(item.price) * 100),
+              type:               item.type,
+              sale_unit:          item.sale_unit,
+              min_fraction_grams: isFractional
+                ? (parseInt(item.min_fraction_grams, 10) || null)
+                : null,
+            }
+          }),
       }
 
       await api.post('/api/v1/tenants', payload)
+
+      // Sync AuthContext BEFORE navigating.
+      // Without this, `tenant` stays null in the current session (the useEffect
+      // in AuthContext only re-runs on user change, not on tenant creation).
+      // TenantRoute would see null → bounce back to /onboarding → 409 on retry.
+      await refreshTenant()
+
       navigate('/dashboard', { replace: true })
     } catch (err) {
       console.error('[useOnboarding] submitOnboarding error:', err)

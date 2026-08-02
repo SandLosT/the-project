@@ -1,6 +1,14 @@
 import { supabase } from '@/lib/supabase'
 
-const BASE = import.meta.env.VITE_API_BASE_URL // e.g. http://localhost:8000
+const _RAW_BASE = import.meta.env.VITE_API_BASE_URL
+if (!_RAW_BASE) {
+  throw new Error(
+    'VITE_API_BASE_URL is not set. Copy .env.example → .env and add:\n' +
+    '  VITE_API_BASE_URL=http://localhost:8000\n' +
+    'Then restart the dev server — Vite reads env vars only at startup.'
+  )
+}
+const BASE = _RAW_BASE.replace(/\/+$/, '') // strip any trailing slashes
 
 async function authedFetch(path, options = {}) {
   const { data: { session } } = await supabase.auth.getSession()

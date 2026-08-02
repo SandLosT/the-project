@@ -1,4 +1,7 @@
+import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
+import { useAuth } from '@/context/AuthContext'
 import { useOnboarding } from '@/hooks/useOnboarding'
 import { WizardLayout } from '@/components/wizard/WizardLayout'
 import { StepBusinessProfile } from '@/components/wizard/StepBusinessProfile'
@@ -34,6 +37,9 @@ function isStepValid(step, data) {
 }
 
 export default function OnboardingPage() {
+  const { tenant, loading } = useAuth()
+  const navigate = useNavigate()
+
   const wizard = useOnboarding()
   const {
     step,
@@ -51,6 +57,30 @@ export default function OnboardingPage() {
     submitOnboarding,
   } = wizard
 
+  /**
+   * Reactive guard — if the tenant state resolves (or changes) while the user
+   * is already on this page, redirect them away immediately instead of letting
+   * them reach the submit button.
+   */
+  useEffect(() => {
+    if (!loading && tenant) {
+      navigate('/dashboard', { replace: true })
+    }
+  }, [tenant, loading, navigate])
+
+  /**
+   * Absolute submit guard — even if the effect above hasn't fired yet (e.g.
+   * the user clicks submit in the same render cycle that tenant appeared),
+   * this inner check catches it and aborts the POST entirely.
+   */
+  async function handleSubmit() {
+    if (tenant) {
+      navigate('/dashboard', { replace: true })
+      return
+    }
+    await submitOnboarding()
+  }
+
   const nextDisabled = !isStepValid(step, data)
 
   return (
@@ -59,7 +89,7 @@ export default function OnboardingPage() {
       totalSteps={totalSteps}
       onNext={nextStep}
       onBack={prevStep}
-      onSubmit={submitOnboarding}
+      onSubmit={handleSubmit}
       nextDisabled={nextDisabled}
       submitting={submitting}
     >
