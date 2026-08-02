@@ -76,6 +76,12 @@ app.include_router(tenants_router, prefix=_API_PREFIX)
 app.include_router(catalog_router, prefix=_API_PREFIX)
 app.include_router(orders_router,  prefix=_API_PREFIX)
 
+# Debug router — only functional when GUARDIAN_DEBUG=true; no /api/v1 prefix
+# so it is visually distinct from the versioned production API.
+if DEBUG_ENABLED:
+    from api.debug import router as debug_router
+    app.include_router(debug_router)  # exposes POST /debug/chat
+
 openai_client = AsyncOpenAI(api_key=OPENAI_API_KEY)
 
 WHATSAPP_API_BASE = "https://graph.facebook.com/v25.0"
@@ -413,6 +419,9 @@ async def whatsapp_webhook(request: Request) -> dict:
         raise HTTPException(status_code=403, detail="Invalid signature")
 
     payload: dict = json.loads(raw_body)
+
+    # TODO: remover após debug — captura os POSTs de status da Meta
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
 
     if payload.get("object") != "whatsapp_business_account":
         return {"status": "ignored"}

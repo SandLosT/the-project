@@ -51,7 +51,11 @@ O fechamento do carrinho gerará um sumário elegante e o código Pix no própri
 * O layout aplicará o princípio *Trust through polish* para destacar com alta legibilidade o peso exato solicitado, acelerando o processo físico de pesagem, embalagem e expedição.
 
 
-01-Tirar o impeccable do guardian-backend e deixar apenas no guardian-pwa.
-02- Colocar o backend como rota intermediaria entre o cliente e o banco de dados.
-03- Adicionar a nova funcionalidade de vender o produto pelo peso dele.
-03- Após isso, criar as rotas do pwa.
+01- Tirar o impeccable do guardian-backend e deixar apenas no guardian-pwa.
+02- Separa em duas pastas o projeto guardian-backend e guardian-pwa.
+03- Colocar o backend como rota intermediaria entre o cliente e o banco de dados para deixar o acesso ao banco de dados por parte do back-end apenas.
+04- Adicionar a nova funcionalidade de vender o produto pelo peso dele.
+05- Após isso, criar as rotas do pwa.
+
+06- Degubar e resolver o erro de criação até consiseguir criar, normalmente.
+07- Corrigir o layout da criação de itens lá no catalogo.
